@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>AI Smart Timetable Generator</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+/* ─── CSS Variables ─── */
+:root{
+  --bg:#0a0e1a;
+  --surface:#111827;
+  --surface2:#1a2235;
+  --border:#1f2d47;
+  --accent:#4f8ef7;
+  --accent2:#a78bfa;
+  --accent3:#34d399;
+  --accent4:#fb923c;
+  --accent5:#f472b6;
+  --danger:#ef4444;
+  --text:#e8edf8;
+  --muted:#6b7fa3;
+  --card-shadow:0 4px 24px rgba(0,0,0,0.4);
+  --radius:14px;
+  --radius-sm:8px;
+}
+
+/* ─── Reset & Base ─── */
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;min-height:100vh;overflow-x:hidden}
+
+/* Animated grid background */
+body::before{
+  content:'';position:fixed;inset:0;
+  background-image:linear-gradient(rgba(79,142,247,0.03) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(79,142,247,0.03) 1px,transparent 1px);
+  background-size:40px 40px;pointer-events:none;z-index:0;
+}
+
+/* ─── Header ─── */
+header{
+  position:sticky;top:0;z-index:100;
+  background:rgba(10,14,26,0.85);
+  backdrop-filter:blur(20px);
+  border-bottom:1px solid var(--border);
+  padding:0 2rem;
+  display:flex;align-items:center;justify-content:space-between;height:64px;
+}
+.logo{font-family:'Syne',sans-serif;font-weight:800;font-size:1.25rem;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  display:flex;align-items:center;gap:.6rem;
+}
+.logo-icon{font-size:1.4rem;-webkit-text-fill-color:initial}
+.header-badge{
+  background:linear-gradient(135deg,rgba(79,142,247,.15),rgba(167,139,250,.15));
+  border:1px solid rgba(79,142,247,.3);
+  color:var(--accent);font-size:.7rem;font-weight:600;
+  padding:.3rem .8rem;border-radius:999px;letter-spacing:.05em;text-transform:uppercase;
+  font-family:'DM Mono',monospace;
+}
+
+/* ─── Main Layout ─── */
+.main{max-width:1400px;margin:0 auto;padding:2rem;position:relative;z-index:1}
+
+/* Hero */
+.hero{text-align:center;padding:3rem 0 2rem}
+.hero h1{font-family:'Syne',sans-serif;font-size:clamp(2rem,5vw,3.2rem);font-weight:800;line-height:1.1;margin-bottom:1rem}
+.hero h1 span{background:linear-gradient(135deg,var(--accent),var(--accent2),var(--accent3));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.hero p{color:var(--muted);font-size:1rem;max-width:520px;margin:0 auto 2rem}
+
+/* Tabs */
+.tabs{display:flex;gap:.5rem;background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius);padding:.4rem;margin-bottom:2rem;overflow-x:auto}
+.tab-btn{
+  flex:1;min-width:120px;padding:.6rem 1.2rem;
+  border:none;border-radius:var(--radius-sm);
+  background:transparent;color:var(--muted);
+  font-family:'DM Sans',sans-serif;font-size:.85rem;font-weight:500;
+  cursor:pointer;transition:all .2s;white-space:nowrap;
+  display:flex;align-items:center;justify-content:center;gap:.4rem;
+}
+.tab-btn:hover{color:var(--text);background:rgba(255,255,255,.05)}
+.tab-btn.active{background:var(--surface2);color:var(--text);
+  box-shadow:0 0 0 1px var(--border),0 2px 8px rgba(0,0,0,.3)}
+.tab-badge{background:var(--accent);color:#fff;border-radius:999px;
+  font-size:.65rem;padding:.1rem .4rem;font-family:'DM Mono',monospace}
+
+/* Section Panels */
+.panel{display:none;animation:fadeIn .3s ease}
+.panel.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+/* Section Cards */
+.section-card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius);padding:1.5rem;margin-bottom:1.5rem;
+  position:relative;overflow:hidden;
+}
+.section-card::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:3px;
+  background:var(--card-accent,linear-gradient(90deg,var(--accent),var(--accent2)));
+}
+.section-title{
+  font-family:'Syne',sans-serif;font-weight:700;font-size:1rem;
+  margin-bottom:1.25rem;display:flex;align-items:center;gap:.6rem;
+}
+.section-icon{
+  width:32px;height:32px;border-radius:var(--radius-sm);
+  display:flex;align-items:center;justify-content:center;font-size:1rem;
+  background:rgba(79,142,247,.15);flex-shrink:0;
+}
+
+/* Form Controls */
+.form-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.75rem;margin-bottom:.75rem}
+.form-group{display:flex;flex-direction:column;gap:.35rem}
+label{font-size:.75rem;color:var(--muted);font-weight:500;text-transform:uppercase;letter-spacing:.05em}
+input,select,textarea{
+  background:var(--surface2);border:1px solid var(--border);
+  color:var(--text);border-radius:var(--radius-sm);
+  padding:.6rem .9rem;font-size:.85rem;font-family:'DM Sans',sans-serif;
+  transition:border-color .2s,box-shadow .2s;width:100%;
+}
+input:focus,select:focus,textarea:focus{
+  outline:none;border-color:var(--accent);
+  box-shadow:0 0 0 3px rgba(79,142,247,.15);
+}
+select option{background:var(--surface2)}
+.checkbox-row{display:flex;align-items:center;gap:.5rem;cursor:pointer}
+.checkbox-row input[type=checkbox]{width:16px;height:16px;cursor:pointer;accent-color:var(--accent)}
+
+/* Dynamic Item Cards */
+.items-list{display:flex;flex-direction:column;gap:.75rem}
+.item-card{
+  background:var(--surface2);border:1px solid var(--border);
+  border-radius:var(--radius-sm);padding:1rem;position:relative;
+}
+.item-card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:.75rem}
+.item-label{font-size:.8rem;font-weight:600;color:var(--accent);font-family:'DM Mono',monospace}
+.remove-btn{
+  background:rgba(239,68,68,.15);border:1px solid rgba(239,68,68,.3);
+  color:var(--danger);border-radius:var(--radius-sm);
+  padding:.25rem .6rem;font-size:.75rem;cursor:pointer;transition:all .2s;
+}
+.remove-btn:hover{background:rgba(239,68,68,.3)}
+
+/* Add Button */
+.add-btn{
+  display:flex;align-items:center;gap:.5rem;
+  background:rgba(79,142,247,.1);border:1px dashed rgba(79,142,247,.4);
+  color:var(--accent);border-radius:var(--radius-sm);
+  padding:.7rem 1rem;font-size:.85rem;font-weight:500;
+  cursor:pointer;transition:all .2s;width:100%;justify-content:center;margin-top:.5rem;
+}
+.add-btn:hover{background:rgba(79,142,247,.2);border-color:var(--accent)}
+
+/* Day Checkboxes */
+.day-grid{display:flex;flex-wrap:wrap;gap:.5rem}
+.day-chip{
+  padding:.35rem .75rem;border-radius:999px;border:1px solid var(--border);
+  font-size:.75rem;font-weight:500;cursor:pointer;transition:all .2s;
+  user-select:none;
+}
+.day-chip.selected{background:var(--accent);border-color:var(--accent);color:#fff}
+.day-chip:hover:not(.selected){border-color:var(--accent);color:var(--accent)}
+
+/* Section tags */
+.section-tags{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.5rem}
+.section-tag{
+  display:flex;align-items:center;gap:.35rem;
+  background:rgba(167,139,250,.1);border:1px solid rgba(167,139,250,.3);
+  color:var(--accent2);border-radius:999px;padding:.3rem .75rem;font-size:.8rem;
+}
+.section-tag button{background:none;border:none;color:var(--accent2);cursor:pointer;font-size:.9rem;line-height:1;padding:0}
+
+/* Generate Button */
+.generate-btn{
+  display:block;width:100%;padding:1rem;margin:1.5rem 0;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  border:none;border-radius:var(--radius);color:#fff;
+  font-family:'Syne',sans-serif;font-size:1.1rem;font-weight:700;
+  cursor:pointer;transition:all .3s;letter-spacing:.02em;
+  position:relative;overflow:hidden;
+}
+.generate-btn::after{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(135deg,transparent,rgba(255,255,255,.1),transparent);
+  transform:translateX(-100%);transition:transform .5s;
+}
+.generate-btn:hover::after{transform:translateX(100%)}
+.generate-btn:hover{transform:translateY(-2px);box-shadow:0 8px 30px rgba(79,142,247,.4)}
+.generate-btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
+
+/* Spinner */
+.spinner{
+  display:inline-block;width:18px;height:18px;
+  border:2px solid rgba(255,255,255,.3);border-top-color:#fff;
+  border-radius:50%;animation:spin .7s linear infinite;vertical-align:middle;margin-right:.5rem;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* Alerts */
+.alert{border-radius:var(--radius-sm);padding:1rem 1.25rem;margin-bottom:1rem;font-size:.875rem;display:flex;align-items:center;gap:.75rem}
+.alert-error{background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);color:#fca5a5}
+.alert-success{background:rgba(52,211,153,.1);border:1px solid rgba(52,211,153,.3);color:#6ee7b7}
+
+/* ─── Timetable Grid ─── */
+.tt-controls{display:flex;align-items:center;gap:1rem;margin-bottom:1.5rem;flex-wrap:wrap}
+.tt-section-tabs{display:flex;gap:.5rem;flex-wrap:wrap}
+.tt-sec-btn{
+  padding:.45rem 1rem;border-radius:999px;border:1px solid var(--border);
+  background:transparent;color:var(--muted);cursor:pointer;
+  font-size:.8rem;font-weight:500;transition:all .2s;
+}
+.tt-sec-btn.active{background:var(--accent2);border-color:var(--accent2);color:#fff}
+.export-btn{
+  margin-left:auto;padding:.5rem 1.2rem;border-radius:var(--radius-sm);
+  background:var(--surface2);border:1px solid var(--border);
+  color:var(--text);cursor:pointer;font-size:.8rem;font-weight:500;
+  display:flex;align-items:center;gap:.5rem;transition:all .2s;
+}
+.export-btn:hover{border-color:var(--accent3);color:var(--accent3)}
+
+.tt-wrap{overflow-x:auto;border-radius:var(--radius);border:1px solid var(--border)}
+table{width:100%;border-collapse:collapse;min-width:700px}
+thead th{
+  background:var(--surface);padding:.8rem 1rem;
+  font-size:.72rem;text-transform:uppercase;letter-spacing:.07em;
+  font-family:'DM Mono',monospace;color:var(--muted);
+  border-bottom:1px solid var(--border);
+}
+thead th:first-child{text-align:left}
+tbody tr:nth-child(even){background:rgba(255,255,255,.015)}
+tbody td{padding:.6rem .5rem;border-bottom:1px solid rgba(255,255,255,.05);text-align:center;font-size:.8rem;vertical-align:middle}
+tbody td:first-child{text-align:left;color:var(--muted);font-family:'DM Mono',monospace;font-size:.72rem;padding-left:1rem;white-space:nowrap}
+
+.cell{
+  border-radius:6px;padding:.45rem .6rem;text-align:left;
+  line-height:1.35;transition:transform .15s;cursor:default;
+}
+.cell:hover{transform:scale(1.03)}
+.cell-subj{font-weight:600;font-size:.78rem;color:var(--text)}
+.cell-teacher{font-size:.68rem;color:var(--muted);margin-top:.1rem}
+.cell-room{font-size:.65rem;font-family:'DM Mono',monospace;
+  background:rgba(255,255,255,.06);border-radius:3px;padding:.1rem .3rem;display:inline-block;margin-top:.2rem}
+.cell-lab{background:rgba(167,139,250,.12);border:1px solid rgba(167,139,250,.25)}
+.cell-lecture{background:rgba(79,142,247,.1);border:1px solid rgba(79,142,247,.2)}
+.cell-free{background:rgba(255,255,255,.02);border:1px dashed rgba(255,255,255,.07);color:var(--muted);font-size:.7rem;text-align:center;padding:.6rem}
+.cell-lunch{background:rgba(52,211,153,.08);border:1px solid rgba(52,211,153,.2);color:var(--accent3);text-align:center;font-size:.72rem;font-weight:600;letter-spacing:.05em}
+
+/* Stats */
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1rem;margin-bottom:1.5rem}
+.stat-card{
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);
+  padding:1.2rem;display:flex;flex-direction:column;gap:.25rem;
+}
+.stat-label{font-size:.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.stat-value{font-family:'Syne',sans-serif;font-size:1.6rem;font-weight:800;color:var(--accent)}
+
+/* Load Bar */
+.load-bar-row{display:flex;align-items:center;gap:.75rem;margin-bottom:.5rem}
+.load-name{font-size:.8rem;min-width:120px;color:var(--text)}
+.load-bar-bg{flex:1;height:6px;background:var(--surface2);border-radius:999px;overflow:hidden}
+.load-bar-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .5s}
+.load-count{font-size:.75rem;color:var(--muted);font-family:'DM Mono',monospace;min-width:40px;text-align:right}
+
+/* Responsive */
+@media(max-width:640px){
+  .main{padding:1rem}
+  .form-row{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo"><span class="logo-icon">📅</span>TimetableAI</div>
+  <div class="header-badge">Constraint Solver v1.0</div>
+</header>
+
+<div class="main">
+
+  <!-- Hero -->
+  <div class="hero">
+    <h1>Generate <span>Smart Timetables</span><br>in Seconds</h1>
+    <p>Define your teachers, subjects, rooms, and constraints — the AI solver handles the rest.</p>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs" id="mainTabs">
+    <button class="tab-btn active" onclick="showTab('teachers')">👨‍🏫 Teachers</button>
+    <button class="tab-btn" onclick="showTab('subjects')">📚 Subjects</button>
+    <button class="tab-btn" onclick="showTab('classrooms')">🏫 Classrooms</button>
+    <button class="tab-btn" onclick="showTab('sections')">👥 Sections</button>
+    <button class="tab-btn" onclick="showTab('constraints')">⚙️ Constraints</button>
+    <button class="tab-btn" onclick="showTab('result')" id="resultTab">📊 Timetable <span class="tab-badge" id="resultBadge" style="display:none">✓</span></button>
+  </div>
+
+  <!-- ── TEACHERS ── -->
+  <div class="panel active" id="panel-teachers">
+    <div class="section-card" style="--card-accent:linear-gradient(90deg,#4f8ef7,#818cf8)">
+      <div class="section-title">
+        <div class="section-icon">👨‍🏫</div>
+        Teachers & Availability
+      </div>
+      <div class="items-list" id="teacherList"></div>
+      <button class="add-btn" onclick="addTeacher()">＋ Add Teacher</button>
+    </div>
+  </div>
+
+  <!-- ── SUBJECTS ── -->
+  <div class="panel" id="panel-subjects">
+    <div class="section-card" style="--card-accent:linear-gradient(90deg,#a78bfa,#f472b6)">
+      <div class="section-title">
+        <div class="section-icon">📚</div>
+        Subjects & Hours
+      </div>
+      <div class="items-list" id="subjectList"></div>
+      <button class="add-btn" onclick="addSubject()">＋ Add Subject</button>
+    </div>
+  </div>
+
+  <!-- ── CLASSROOMS ── -->
+  <div class="panel" id="panel-classrooms">
+    <div class="section-card" style="--card-accent:linear-gradient(90deg,#34d399,#4f8ef7)">
+      <div class="section-title">
+        <div class="section-icon">🏫</div>
+        Classrooms & Labs
+      </div>
+      <div class="items-list" id="classroomList"></div>
+      <button class="add-btn" onclick="addClassroom()">＋ Add Room / Lab</button>
+    </div>
+  </div>
+
+  <!-- ── SECTIONS ── -->
+  <div class="panel" id="panel-sections">
+    <div class="section-card" style="--card-accent:linear-gradient(90deg,#fb923c,#f472b6)">
+      <div class="section-title">
+        <div class="section-icon">👥</div>
+        Class Sections
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Add Section</label>
+          <div style="display:flex;gap:.5rem">
+            <input type="text" id="sectionInput" placeholder="e.g. Section A" onkeydown="if(event.key==='Enter')addSection()"/>
+            <button class="add-btn" style="width:auto;padding:.6rem 1rem;margin:0" onclick="addSection()">＋</button>
+          </div>
+        </div>
+      </div>
+      <div class="section-tags" id="sectionTags"></div>
+      <p style="font-size:.75rem;color:var(--muted);margin-top:.75rem">💡 Each section gets its own independent timetable.</p>
+    </div>
+  </div>
+
+  <!-- ── CONSTRAINTS ── -->
+  <div class="panel" id="panel-constraints">
+    <div class="section-card" style="--card-accent:linear-gradient(90deg,#f472b6,#a78bfa)">
+      <div class="section-title">
+        <div class="section-icon">⚙️</div>
+        Scheduling Constraints
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Max Teacher Hours / Day</label>
+          <input type="number" id="maxTeacherDaily" value="4" min="1" max="8"/>
+        </div>
+      </div>
+      <p style="font-size:.75rem;color:var(--muted);margin-top:.5rem">
+        🔒 Additional constraints (no back-to-back labs, preferred morning slots, etc.) are handled automatically by the solver.
+      </p>
+    </div>
+
+    <div id="generateAlert"></div>
+
+    <button class="generate-btn" id="generateBtn" onclick="generateTimetable()">
+      ✨ Generate Optimized Timetable
+    </button>
+
+    <div style="text-align:center;margin-top:-1rem;margin-bottom:1rem">
+      <button onclick="loadSample()" style="background:none;border:none;color:var(--muted);font-size:.8rem;cursor:pointer;text-decoration:underline">Load sample data</button>
+    </div>
+  </div>
+
+  <!-- ── RESULT ── -->
+  <div class="panel" id="panel-result">
+    <div id="resultContent">
+      <p style="color:var(--muted);text-align:center;padding:4rem 0">Generate a timetable first using the Constraints tab.</p>
+    </div>
+  </div>
+
+</div><!-- /main -->
+
+<script>
+// ─── State ───
+let state = {
+  teachers: [],
+  subjects: [],
+  classrooms: [],
+  sections: [],
+  lastResult: null,
+};
+let currentSection = 0;
+
+// ─── Tabs ───
+function showTab(id){
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('panel-'+id).classList.add('active');
+  event.currentTarget.classList.add('active');
+}
+
+// ─── Teachers ───
+const DAYS=['Monday','Tuesday','Wednesday','Thursday','Friday'];
+let teacherIdx=0;
+
+function addTeacher(data=null){
+  const id='t'+teacherIdx++;
+  const t=data||{name:'',subjects:[],availability:[...DAYS],max_hours:18};
+  state.teachers.push({...t,_id:id});
+  renderTeachers();
+}
+
+function removeTeacher(id){
+  state.teachers=state.teachers.filter(t=>t._id!==id);
+  renderTeachers();
+}
+
+function renderTeachers(){
+  const list=document.getElementById('teacherList');
+  list.innerHTML='';
+  state.teachers.forEach(t=>{
+    const div=document.createElement('div');div.className='item-card';
+    div.innerHTML=`
+      <div class="item-card-header">
+        <span class="item-label">Teacher #${t._id}</span>
+        <button class="remove-btn" onclick="removeTeacher('${t._id}')">✕ Remove</button>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Full Name</label>
+          <input type="text" value="${t.name}" placeholder="e.g. Dr. Sharma"
+            onchange="updateTeacher('${t._id}','name',this.value)"/>
+        </div>
+        <div class="form-group">
+          <label>Subjects (comma-separated)</label>
+          <input type="text" value="${t.subjects.join(', ')}" placeholder="e.g. Math, Physics"
+            onchange="updateTeacher('${t._id}','subjects',this.value.split(',').map(s=>s.trim()).filter(Boolean))"/>
+        </div>
+        <div class="form-group">
+          <label>Max Hours / Week</label>
+          <input type="number" value="${t.max_hours}" min="1" max="40"
+            onchange="updateTeacher('${t._id}','max_hours',+this.value)"/>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Available Days</label>
+        <div class="day-grid">${DAYS.map(d=>`
+          <span class="day-chip${t.availability.includes(d)?' selected':''}"
+            onclick="toggleDay('${t._id}','${d}',this)">${d.slice(0,3)}</span>`).join('')}
+        </div>
+      </div>`;
+    list.appendChild(div);
+  });
+}
+
+function updateTeacher(id,key,val){
+  const t=state.teachers.find(t=>t._id===id);
+  if(t) t[key]=val;
+}
+
+function toggleDay(id,day,el){
+  const t=state.teachers.find(t=>t._id===id);
+  if(!t) return;
+  if(t.availability.includes(day)) t.availability=t.availability.filter(d=>d!==day);
+  else t.availability.push(day);
+  el.classList.toggle('selected');
+}
+
+// ─── Subjects ───
+let subjectIdx=0;
+function addSubject(data=null){
+  const id='s'+subjectIdx++;
+  const s=data||{name:'',hours_per_week:3,needs_lab:false};
+  state.subjects.push({...s,_id:id});
+  renderSubjects();
+}
+function removeSubject(id){
+  state.subjects=state.subjects.filter(s=>s._id!==id);
+  renderSubjects();
+}
+function renderSubjects(){
+  const list=document.getElementById('subjectList');
+  list.innerHTML='';
+  state.subjects.forEach(s=>{
+    const div=document.createElement('div');div.className='item-card';
+    div.innerHTML=`
+      <div class="item-card-header">
+        <span class="item-label">Subject #${s._id}</span>
+        <button class="remove-btn" onclick="removeSubject('${s._id}')">✕ Remove</button>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Subject Name</label>
+          <input type="text" value="${s.name}" placeholder="e.g. Mathematics"
+            onchange="updateSubject('${s._id}','name',this.value)"/>
+        </div>
+        <div class="form-group">
+          <label>Hours per Week</label>
+          <input type="number" value="${s.hours_per_week}" min="1" max="10"
+            onchange="updateSubject('${s._id}','hours_per_week',+this.value)"/>
+        </div>
+        <div class="form-group" style="justify-content:center;padding-top:1.2rem">
+          <label class="checkbox-row">
+            <input type="checkbox" ${s.needs_lab?'checked':''}
+              onchange="updateSubject('${s._id}','needs_lab',this.checked)"/>
+            Requires Lab Session
+          </label>
+        </div>
+      </div>`;
+    list.appendChild(div);
+  });
+}
+function updateSubject(id,key,val){
+  const s=state.subjects.find(s=>s._id===id);
+  if(s) s[key]=val;
+}
+
+// ─── Classrooms ───
+let roomIdx=0;
+function addClassroom(data=null){
+  const id='r'+roomIdx++;
+  const r=data||{name:'',is_lab:false,capacity:60};
+  state.classrooms.push({...r,_id:id});
+  renderClassrooms();
+}
+function removeClassroom(id){
+  state.classrooms=state.classrooms.filter(r=>r._id!==id);
+  renderClassrooms();
+}
+function renderClassrooms(){
+  const list=document.getElementById('classroomList');
+  list.innerHTML='';
+  state.classrooms.forEach(r=>{
+    const div=document.createElement('div');div.className='item-card';
+    div.innerHTML=`
+      <div class="item-card-header">
+        <span class="item-label">Room #${r._id}</span>
+        <button class="remove-btn" onclick="removeClassroom('${r._id}')">✕ Remove</button>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Room Name</label>
+          <input type="text" value="${r.name}" placeholder="e.g. Room 101"
+            onchange="updateRoom('${r._id}','name',this.value)"/>
+        </div>
+        <div class="form-group">
+          <label>Capacity</label>
+          <input type="number" value="${r.capacity}" min="1" max="500"
+            onchange="updateRoom('${r._id}','capacity',+this.value)"/>
+        </div>
+        <div class="form-group" style="justify-content:center;padding-top:1.2rem">
+          <label class="checkbox-row">
+            <input type="checkbox" ${r.is_lab?'checked':''}
+              onchange="updateRoom('${r._id}','is_lab',this.checked)"/>
+            Is Laboratory
+          </label>
+        </div>
+      </div>`;
+    list.appendChild(div);
+  });
+}
+function updateRoom(id,key,val){
+  const r=state.classrooms.find(r=>r._id===id);
+  if(r) r[key]=val;
+}
+
+// ─── Sections ───
+function addSection(){
+  const inp=document.getElementById('sectionInput');
+  const val=inp.value.trim();
+  if(!val||state.sections.includes(val)) return;
+  state.sections.push(val);
+  inp.value='';
+  renderSections();
+}
+function removeSection(sec){
+  state.sections=state.sections.filter(s=>s!==sec);
+  renderSections();
+}
+function renderSections(){
+  const tags=document.getElementById('sectionTags');
+  tags.innerHTML=state.sections.map(s=>`
+    <div class="section-tag">${s}
+      <button onclick="removeSection('${s}')">×</button>
+    </div>`).join('');
+}
+
+// ─── Generate ───
+async function generateTimetable(){
+  const alertEl=document.getElementById('generateAlert');
+  alertEl.innerHTML='';
+
+  // Validation
+  if(!state.teachers.length){showAlert('Add at least one teacher.',alertEl);return}
+  if(!state.subjects.length){showAlert('Add at least one subject.',alertEl);return}
+  if(!state.classrooms.length){showAlert('Add at least one classroom.',alertEl);return}
+  if(!state.sections.length){showAlert('Add at least one section.',alertEl);return}
+
+  const payload={
+    teachers:state.teachers.map(({_id,...rest})=>rest),
+    subjects:state.subjects.map(({_id,...rest})=>rest),
+    classrooms:state.classrooms.map(({_id,...rest})=>rest),
+    sections:state.sections,
+    constraints:{max_teacher_daily_hours:+document.getElementById('maxTeacherDaily').value||4},
+  };
+
+  const btn=document.getElementById('generateBtn');
+  btn.disabled=true;
+  btn.innerHTML='<span class="spinner"></span>Solving constraints…';
+
+  try{
+    const res=await fetch('/api/generate',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(payload)
+    });
+    const json=await res.json();
+    if(!json.success) throw new Error(json.error);
+    state.lastResult=json.data;
+    renderResult(json.data);
+    document.getElementById('resultBadge').style.display='';
+    // Switch to result tab
+    document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+    document.getElementById('panel-result').classList.add('active');
+    document.getElementById('resultTab').classList.add('active');
+  }catch(e){
+    showAlert(e.message,alertEl,'error');
+  }finally{
+    btn.disabled=false;btn.innerHTML='✨ Generate Optimized Timetable';
+  }
+}
+
+function showAlert(msg,el,type='error'){
+  el.innerHTML=`<div class="alert alert-${type==='error'?'error':'success'}">⚠️ ${msg}</div>`;
+}
+
+// ─── Render Timetable ───
+const SLOT_LABELS=["8:00-9:00","9:00-10:00","10:00-11:00","11:00-12:00","1:00-2:00",
+  "12:00-1:00","2:00-3:00","3:00-4:00","4:00-5:00"];
+
+const SUBJECT_COLORS=[
+  'rgba(79,142,247,.12)','rgba(167,139,250,.12)','rgba(52,211,153,.12)',
+  'rgba(251,146,60,.12)','rgba(244,114,182,.12)','rgba(251,191,36,.12)',
+  'rgba(34,211,238,.12)','rgba(248,113,113,.12)',
+];
+const SUBJECT_BORDERS=[
+  'rgba(79,142,247,.3)','rgba(167,139,250,.3)','rgba(52,211,153,.3)',
+  'rgba(251,146,60,.3)','rgba(244,114,182,.3)','rgba(251,191,36,.3)',
+  'rgba(34,211,238,.3)','rgba(248,113,113,.3)',
+];
+
+function renderResult(data){
+  const {timetable,days,sections,stats}=data;
+  const el=document.getElementById('resultContent');
+
+  // Stats
+  const totalSessions=Object.values(stats.teacher_load).reduce((a,b)=>a+b,0);
+  const avgLoad=(totalSessions/Object.keys(stats.teacher_load).length||0).toFixed(1);
+
+  let html=`
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">Sections Scheduled</div>
+        <div class="stat-value">${sections.length}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Total Sessions</div>
+        <div class="stat-value">${totalSessions}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Avg Teacher Load</div>
+        <div class="stat-value">${avgLoad}<span style="font-size:1rem;color:var(--muted)"> hrs/wk</span></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Days Covered</div>
+        <div class="stat-value">${days.length}</div>
+      </div>
+    </div>
+
+    <!-- Teacher Load -->
+    <div class="section-card" style="--card-accent:linear-gradient(90deg,#34d399,#4f8ef7);margin-bottom:1.5rem">
+      <div class="section-title"><div class="section-icon">📊</div>Teacher Load Distribution</div>
+      ${Object.entries(stats.teacher_load).map(([name,hrs])=>`
+        <div class="load-bar-row">
+          <span class="load-name">${name}</span>
+          <div class="load-bar-bg">
+            <div class="load-bar-fill" style="width:${Math.min(100,(hrs/20)*100)}%"></div>
+          </div>
+          <span class="load-count">${hrs}h</span>
+        </div>`).join('')}
+    </div>
+
+    <!-- Section switcher -->
+    <div class="tt-controls">
+      <div class="tt-section-tabs" id="secTabs">
+        ${sections.map((s,i)=>`<button class="tt-sec-btn${i===0?' active':''}" onclick="switchSection(${i},this)">${s}</button>`).join('')}
+      </div>
+      <button class="export-btn" onclick="exportCSV()">⬇ Export CSV</button>
+    </div>`;
+
+  // Build each section table
+  sections.forEach((sec,si)=>{
+    const slotMap={};
+    // Build color map per subject
+    const subjNames=[...new Set(state.subjects.map(s=>s.name))];
+    const colorMap={};
+    subjNames.forEach((s,i)=>{
+      colorMap[s]={bg:SUBJECT_COLORS[i%SUBJECT_COLORS.length],border:SUBJECT_BORDERS[i%SUBJECT_BORDERS.length]};
+    });
+
+    const dayData=timetable[sec];
+    // Collect all unique slots in order from first day
+    const firstDay=days[0];
+    const orderedSlots=dayData[firstDay].map(e=>e.slot);
+
+    html+=`<div class="tt-section" id="sec-${si}" style="display:${si===0?'block':'none'}">
+      <div class="tt-wrap">
+      <table>
+        <thead><tr>
+          <th>Time Slot</th>
+          ${days.map(d=>`<th>${d}</th>`).join('')}
+        </tr></thead>
+        <tbody>`;
+
+    orderedSlots.forEach(slot=>{
+      html+=`<tr><td>${slot}</td>`;
+      days.forEach(day=>{
+        const daySlots=dayData[day];
+        const entry=daySlots.find(e=>e.slot===slot);
+        const d=entry?.data;
+        if(!d) {html+=`<td><div class="cell cell-free">—</div></td>`;return;}
+        if(d.is_lunch){html+=`<td><div class="cell cell-lunch">☀️ LUNCH BREAK</div></td>`;return;}
+        const col=colorMap[d.subject]||{bg:'rgba(255,255,255,.05)',border:'rgba(255,255,255,.1)'};
+        html+=`<td><div class="cell ${d.is_lab?'cell-lab':'cell-lecture'}"
+          style="background:${col.bg};border-color:${col.border}">
+          <div class="cell-subj">${d.subject}</div>
+          <div class="cell-teacher">👤 ${d.teacher}</div>
+          <div><span class="cell-room">${d.room}</span>${d.is_lab?'<span class="cell-room" style="background:rgba(167,139,250,.15);margin-left:3px">LAB</span>':''}</div>
+        </div></td>`;
+      });
+      html+=`</tr>`;
+    });
+
+    html+=`</tbody></table></div></div>`;
+  });
+
+  el.innerHTML=html;
+}
+
+function switchSection(idx,btn){
+  document.querySelectorAll('.tt-section').forEach((el,i)=>el.style.display=i===idx?'block':'none');
+  document.querySelectorAll('.tt-sec-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  currentSection=idx;
+}
+
+function exportCSV(){
+  if(!state.lastResult) return;
+  const {timetable,days,sections}=state.lastResult;
+  const sec=sections[currentSection];
+  const dayData=timetable[sec];
+  const firstDay=days[0];
+  const slots=dayData[firstDay].map(e=>e.slot);
+  let csv='Time,'+days.join(',')+'\n';
+  slots.forEach(slot=>{
+    let row=slot;
+    days.forEach(day=>{
+      const entry=dayData[day].find(e=>e.slot===slot);
+      const d=entry?.data;
+      if(!d||d.is_lunch) row+=',"LUNCH"';
+      else row+=`,"${d.subject} (${d.teacher})"`;
+    });
+    csv+=row+'\n';
+  });
+  const blob=new Blob([csv],{type:'text/csv'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download=`timetable_${sec.replace(/ /g,'_')}.csv`;a.click();
+}
+
+// ─── Load Sample ───
+async function loadSample(){
+  const res=await fetch('/api/sample');
+  const data=await res.json();
+  // Reset state
+  state={teachers:[],subjects:[],classrooms:[],sections:[],lastResult:null};
+  teacherIdx=0;subjectIdx=0;roomIdx=0;
+  data.teachers.forEach(t=>addTeacher(t));
+  data.subjects.forEach(s=>addSubject(s));
+  data.classrooms.forEach(r=>addClassroom(r));
+  data.sections.forEach(sec=>{state.sections.push(sec)});
+  renderSections();
+  document.getElementById('maxTeacherDaily').value=data.constraints.max_teacher_daily_hours||4;
+  alert('✅ Sample data loaded! Go to Constraints tab and click Generate.');
+}
+</script>
+</body>
+</html>
