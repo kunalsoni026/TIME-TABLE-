@@ -125,6 +125,7 @@ th{font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mu
 <script>
 const DAYS = ['Monday','Tuesday','Wednesday','Thursday','Friday'];
 const DEFAULT_ROUTE = '/splash';
+const GENERATION_ERROR_HINT = 'Generation failed. Please check your inputs and try again.';
 
 const appState = {
   route: DEFAULT_ROUTE,
@@ -139,7 +140,6 @@ const appState = {
     alerts:{},
     loadingGenerate:false,
     loadingAi:false,
-    showUpgradeModal:false,
   },
   builder: {
     teachers: [],
@@ -156,7 +156,7 @@ const appState = {
   counters: { t:0,s:0,r:0 },
 };
 
-function safeHash(){
+function normalizeHashRoute(){
   const h = window.location.hash.replace('#','') || DEFAULT_ROUTE;
   return h.startsWith('/') ? h : `/${h}`;
 }
@@ -174,8 +174,8 @@ function guardedRoute(path){
 }
 
 function routeChanged(){
-  const next = guardedRoute(safeHash());
-  if(next !== safeHash()){ navigate(next); return; }
+  const next = guardedRoute(normalizeHashRoute());
+  if(next !== normalizeHashRoute()){ navigate(next); return; }
   appState.route = next;
   render();
 }
@@ -184,7 +184,8 @@ window.addEventListener('hashchange', routeChanged);
 
 function appShell(content, options={}){
   const planBadge = `<span class="badge primary">Plan: ${appState.plan.name}</span>`;
-  const activeBadge = `<span class="badge ${appState.activeTimetables.length>=appState.plan.maxActiveTimetables?'warn':''}">Active Timetables: ${appState.activeTimetables.length}/${appState.plan.maxActiveTimetables}</span>`;
+  const activeFull = appState.activeTimetables.length>=appState.plan.maxActiveTimetables;
+  const activeBadge = `<span class="badge ${activeFull?'warn':''}" aria-label="${activeFull?'Active timetable limit reached':'Active timetable space available'}">Active Timetables: ${appState.activeTimetables.length}/${appState.plan.maxActiveTimetables}</span>`;
   return `
     <header class="topbar">
       <div class="brand"><span class="logo">📅</span><span class="title">TimetableAI</span></div>
@@ -292,7 +293,7 @@ function submitAuth(){
   const email = emailEl?.value?.trim() || '';
   const name = nameEl?.value?.trim() || 'User';
 
-  if(!email || !email.includes('@')) return showAlert('auth','Please enter a valid email.','error');
+  if(!email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return showAlert('auth','Please enter a valid email.','error');
 
   if(appState.route === '/forgot'){
     return showAlert('auth','Reset link sent successfully. Please check your inbox.','ok');
@@ -349,7 +350,6 @@ function archiveTimetable(index){
 
 function startTimetableFlow(){
   if(appState.activeTimetables.length >= appState.plan.maxActiveTimetables){
-    appState.ui.showUpgradeModal = true;
     return navigate('/upgrade');
   }
   resetBuilderState();
@@ -440,7 +440,7 @@ function renderBuilderTab(tab){
         <label class="label">Max Teacher Hours / Day</label>
         <input class="input" type="number" min="1" max="8" value="${appState.builder.constraints.max_teacher_daily_hours}" onchange="updateConstraint(this.value)"/>
       </div>
-      <div class="small muted">Phase B will use existing <code>/api/generate</code> endpoint.</div>
+      <div class="small muted">Generation uses existing <code>/api/generate</code> endpoint.</div>
     </div>`;
 }
 
@@ -557,7 +557,7 @@ async function generateTimetable(){
       body:JSON.stringify(payload)
     });
     const json = await res.json();
-    if(!json.success) throw new Error(json.error || 'Generation failed');
+    if(!json.success) throw new Error(json.error || GENERATION_ERROR_HINT);
     appState.generated.result = json.data;
     appState.generated.payload = payload;
     appState.generated.source = 'fresh';
@@ -595,6 +595,10 @@ function renderReview(app){
   if(!result) return navigate('/builder');
 
   const sections = result.sections || [];
+  if(!sections.length){
+    showAlert('builder','No sections found in generated timetable. Please regenerate from the builder.','error');
+    return navigate('/builder');
+  }
   const secIndex = Math.min(appState.ui.reviewSectionIndex, Math.max(0, sections.length-1));
   appState.ui.reviewSectionIndex = secIndex;
   const sectionName = sections[secIndex];
@@ -687,11 +691,11 @@ function getSelectedEntry(){
 }
 
 function renderManualEditor(sectionName, dayData){
-  if(!appState.ui.selectedSlot) return `<div class="small muted">Select a timetable cell first, then edit it here.</div>`;
+  if(!appState.ui.selectedSlot) return `<div class="small muted" role="status" aria-live="polite">Select a timetable cell first, then edit it here.</div>`;
   const selected = appState.ui.selectedSlot;
   const entry = getSelectedEntry();
-  if(!entry) return `<div class="small muted">Selected slot not found.</div>`;
-  if(entry.data?.is_lunch) return `<div class="small muted">Lunch slot cannot be edited.</div>`;
+  if(!entry) return `<div class="small muted" role="status" aria-live="polite">Selected slot not found.</div>`;
+  if(entry.data?.is_lunch) return `<div class="small muted" role="status" aria-live="polite">Lunch slot cannot be edited.</div>`;
 
   const subjects = appState.builder.subjects.map(s=>s.name).filter(Boolean);
   const teachers = appState.builder.teachers.map(t=>t.name).filter(Boolean);
@@ -729,7 +733,7 @@ function applyManualEdit(){
   const teacher = document.getElementById('editTeacher')?.value || '';
   const room = document.getElementById('editRoom')?.value || '';
   const isLab = !!document.getElementById('editIsLab')?.checked;
-  if(!subject || !teacher || !room) return showAlert('review','Subject, teacher, and room are required.','error');
+  if(!subject || !teacher || !room) return showAlert('review','Please provide a subject, teacher, and room before applying changes.','error');
 
   entry.data = { subject, teacher, room, is_lab:isLab };
   appState.generated.source = 'manual';
@@ -754,7 +758,7 @@ async function aiRegenerateFull(){
   try{
     const res = await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(appState.generated.payload)});
     const json = await res.json();
-    if(!json.success) throw new Error(json.error || 'AI regenerate failed');
+    if(!json.success) throw new Error(json.error || `AI ${GENERATION_ERROR_HINT.toLowerCase()}`);
     appState.generated.result = json.data;
     appState.generated.source = 'ai';
     appState.ui.selectedSlot = null;
@@ -779,10 +783,10 @@ async function aiRegenerateSelected(){
   try{
     const res = await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(appState.generated.payload)});
     const json = await res.json();
-    if(!json.success) throw new Error(json.error || 'AI selected regenerate failed');
+    if(!json.success) throw new Error(json.error || `AI slot ${GENERATION_ERROR_HINT.toLowerCase()}`);
     const freshEntry = (json.data.timetable?.[sec]?.[selected.day] || []).find(x=>x.slot===selected.slot);
     const currentEntry = (appState.generated.result.timetable?.[sec]?.[selected.day] || []).find(x=>x.slot===selected.slot);
-    if(!freshEntry || !currentEntry) throw new Error('Selected slot missing in generated data.');
+    if(!freshEntry || !currentEntry) throw new Error('Selected time slot was not found in the newly generated timetable. Please try full regeneration.');
     currentEntry.data = freshEntry.data;
     appState.generated.source = 'ai';
     showAlert('review','AI updated selected slot.','ok');
@@ -800,8 +804,8 @@ function finalizeTimetable(){
     showAlert('review','Free plan limit reached. Upgrade to keep multiple active timetables.','error');
     return navigate('/upgrade');
   }
-  const name = appState.generated.result?.sections?.join(', ') || 'Class Timetable';
-  appState.activeTimetables.push({name, savedAt:new Date().toISOString(), payload:appState.generated.payload});
+  const savedTimetableName = appState.generated.result?.sections?.join(', ') || 'Class Timetable';
+  appState.activeTimetables.push({name:savedTimetableName, savedAt:new Date().toISOString(), payload:appState.generated.payload});
   navigate('/thank-you');
 }
 
@@ -825,7 +829,6 @@ function renderThankYou(app){
 
 function createAnotherTimetable(){
   if(appState.activeTimetables.length >= appState.plan.maxActiveTimetables){
-    appState.ui.showUpgradeModal = true;
     return navigate('/upgrade');
   }
   resetBuilderState();
@@ -882,9 +885,9 @@ function exportCsv(){
       const entry = (dayData[day] || []).find(x=>x.slot===slot)?.data;
       if(!entry) row.push('FREE');
       else if(entry.is_lunch) row.push('LUNCH');
-      else row.push(`${entry.subject} (${entry.teacher}) @ ${entry.room}`);
+      else row.push(`${entry.subject || 'N/A'} (${entry.teacher || 'N/A'}) @ ${entry.room || 'N/A'}`);
     });
-    csv += row.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',') + '\n';
+    csv += row.map(v=>`"${String(v).replace(/[\r\n]+/g,' ').replace(/"/g,'""')}"`).join(',') + '\n';
   });
 
   const blob = new Blob([csv],{type:'text/csv'});
